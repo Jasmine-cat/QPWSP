@@ -24,7 +24,7 @@ TOP_SEEDS = {
 
 
 
-def main(output_dir=None, assets_dir=None, networks=None, seeds=None, objective_options=None) -> None:
+def main(output_dir=None, assets_dir=None, networks=None, seeds=None, objective_options=None, optimizers=None) -> None:
     global OUT_DIR
     OUT_DIR = Path(output_dir) if output_dir is not None else ROOT / "outputs" / "experiments" / "budget"
     assets_dir = Path(assets_dir) if assets_dir is not None else ROOT / "outputs" / "assets"
@@ -47,7 +47,7 @@ def main(output_dir=None, assets_dir=None, networks=None, seeds=None, objective_
             route_tag="V1_sensitivity",
             rs_asset_path=str(assets_dir / f"{net}_RS.npz"),
             out_csv=str(out_csv),
-            cfg_list=config.gate_enabled_cfg,
+            cfg_list=config.cfg_list if optimizers is None else optimizers,
             **anchor,
         )
         df = pd.read_csv(out_csv)

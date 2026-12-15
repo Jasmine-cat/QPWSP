@@ -171,6 +171,8 @@ def train_single_run(
     c_total = torch.tensor(float(const_total), dtype=torch.float32, device=device)
     junction_idx = torch.tensor(junction_idx_np, dtype=torch.long, device=device)
 
+    if config.use_physics_injection != config.use_physics_gate:
+        raise ValueError("Edge messages and their scalar gates must be enabled or disabled together.")
     use_physics = bool(config.use_physics_injection)
     edge_attr = edge_index = incidence = None
     if use_physics:

@@ -59,8 +59,9 @@ def evaluate_localization(x, R_list, S_list, dist_junc=None, tol=1e-12,
         ids = np.flatnonzero(usable_s)
         # Normalize only nonzero vectors. Never add synthetic signal to a zero vector.
         dictionary = s[:, ids] / ns[ids]
-        for d in np.flatnonzero(usable_r):
-            scores = (r[:, d] / nr[d]) @ dictionary
+        observations = np.flatnonzero(usable_r)
+        similarities = (r[:, observations] / nr[observations]).T @ dictionary
+        for d, scores in zip(observations, similarities):
             finite = np.isfinite(scores)
             if not finite.any():
                 continue

@@ -65,7 +65,19 @@ The budget penalty is normalized by K squared: `alpha_bud * (sum(x) - K)^2 / K^2
 
 The optional demand-bias term is retained with `optional_objective.alpha_demand: 0.0` (off). A nonzero coefficient enables the historical diagonal cost `alpha_demand / N * (1 - w_i)`, where junction base demands are clipped at the 95th percentile of positive values and normalized to `[0, 1]`. Set the coefficient in a copied configuration to run this optional variant. Enabling it changes the placement objective; the adopted profiles leave it off.
 
-Use `--show-config` to inspect resolved settings and `--help` for arguments. Without overrides, algorithm comparison uses its ten configured seeds; budget sensitivity uses its network-specific six-seed schedule. Main comparison has the additional scalar physics gate off; component ablation retains its own variants and weights.
+Use `--show-config` to inspect resolved settings and `--help` for arguments. Algorithm comparison uses ten configured seeds. Budget sensitivity uses a network-specific six-seed schedule.
+
+### Edge messages and ablations
+
+`edge_messages: true` enables both pipe-attribute message passing and the learned scalar gate in HIGNO. The default is on for optimizer comparison, the two learned placement objectives and budget sensitivity. Use `--edge-messages off` to disable both components together. This replaces the old gate-only option. The IT baseline does not use a neural model.
+
+The ablation stage follows the variant definitions in Table 2. V1–V5 and V7 enable both components. V6, V8 and V9 disable both. The V1–V6 contrast measures their combined contribution. The ablation profile sets the budget weights separately for each network and objective. Within a network, all variants of the same objective share these weights. The H-response ablation weights are half those in the optimizer comparison.
+
+### Scoring and run records
+
+Each experiment uses the same residual-dictionary scoring protocol for selected layouts and the all-junction reference. The evaluator excludes failed simulations. Valid observations with no usable response stay in the denominator, receive zero SR and reciprocal rank, and incur a hop penalty equal to the number of candidate junctions for TE and ETE. A true location tied for the highest finite score within `1e-12` counts as a hit. Output columns include `valid_scenario_count` and `unlocalized_count`. The HIGNO rows also record `edge_messages`.
+
+The standard `compare` command uses the configured solver stopping rules. The separate time-matched CPU benchmark uses a network-specific time allowance derived from HIGNO runs. Timing from this command alone does not reproduce that benchmark.
 
 H/R/S assets, layouts and metric CSVs are generated under Git-ignored `outputs/`. No intermediate or historical result files are distributed. Existing outputs are not silently overwritten: use a fresh `--assets-dir` or `--output-dir`. Preparation requires a fresh feature directory when calibration already exists. Algorithm/objective comparison supports custom input directories; ablation and budget sensitivity use `data/networks/` and `data/features/`.
 

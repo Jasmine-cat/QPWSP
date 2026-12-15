@@ -34,8 +34,8 @@ optimizers:
     hidden_dim: 64
     num_layers: 2
     dropout: 0.0
-    use_physics_injection: true
-    use_physics_gate: false
+    # One switch for pipe-attribute messages and their learned scalar gates.
+    edge_messages: true
     use_stagewise_ste: true
     ste_stage1_ratio: 0.1
     ebin_patience: 120

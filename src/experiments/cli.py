@@ -5,7 +5,7 @@ import argparse
 import copy
 from pathlib import Path
 
-from src.experiments.settings import ROOT, load_profile
+from src.experiments.settings import ROOT, edge_messages_enabled, load_profile, set_edge_messages
 
 
 def main():
@@ -22,7 +22,8 @@ def main():
     parser.add_argument("--features-dir", type=Path)
     parser.add_argument("--assets-dir", type=Path)
     parser.add_argument("--output-dir", type=Path)
-    parser.add_argument("--physics-gate", choices=["on", "off"])
+    parser.add_argument("--edge-messages", choices=["on", "off"],
+                        help="Switch both pipe messages and their scalar gates for compare, objective or budget.")
     parser.add_argument("--show-config", action="store_true")
     args = parser.parse_args()
     stage = args.stage
@@ -32,8 +33,23 @@ def main():
                 "compare": "optimizer_comparison.yaml", "objective": "objective_comparison.yaml",
                 "ablation": "ablation.yaml", "budget": "budget_sensitivity.yaml"}
     profile = load_profile(args.config or ROOT / "configs" / profiles[stage])
+    if args.edge_messages is not None and stage not in ("compare", "objective", "budget"):
+        parser.error("--edge-messages is only for compare, objective or budget. Ablations use V1-V9.")
+    if stage in ("compare", "objective", "budget", "ablation"):
+        for item in profile["optimizers"]:
+            if item["method"] == "A0_gnn":
+                settings = item["cfg"]
+                enabled = edge_messages_enabled(settings)
+                if args.edge_messages is not None:
+                    enabled = args.edge_messages == "on"
+                set_edge_messages(settings, enabled)
     if args.show_config:
         import yaml
+        if stage == "ablation":
+            from src.experiments.ablation import VARIANTS
+            profile["edge_messages_by_variant"] = {
+                v["variant"]: v["edge_physics"] for v in VARIANTS
+            }
         print(yaml.safe_dump(profile, sort_keys=False))
         return
     experiment, paths = profile["experiment"], profile["paths"]
@@ -80,11 +96,9 @@ def main():
         else:
             module.RESPONSE_ANCHORS = profile["budget_response"]
         module.main(output_dir=output_dir / stage, assets_dir=assets_dir, networks=nets, seeds=seeds,
-                    objective_options=profile.get("optional_objective", {}))
+                    objective_options=profile.get("optional_objective", {}), optimizers=profile["optimizers"])
         return
     cfg = copy.deepcopy(profile["optimizers"])
-    if args.physics_gate is not None:
-        next(item["cfg"] for item in cfg if item["method"] == "A0_gnn")["use_physics_gate"] = args.physics_gate == "on"
     for net in nets:
         objectives = (args.objectives or experiment.get("objectives", ["response", "mvc"])) if stage == "objective" else ["response"]
         if stage == "objective" and len(set(objectives)) > 1:

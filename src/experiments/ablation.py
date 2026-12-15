@@ -9,7 +9,7 @@ from typing import Any, Dict, List
 import numpy as np
 import pandas as pd
 
-from src.experiments.settings import config
+from src.experiments.settings import config, set_edge_messages
 from src.optimization.runner import run_multiple_budgets
 
 
@@ -53,18 +53,16 @@ def _objective_params(net: str, objective: str) -> Dict[str, float]:
     }
 
 
-def _variant_cfg(variant: Dict[str, Any]) -> List[Dict[str, Any]]:
-    cfg_list = copy.deepcopy(config.cfg_list)
+def _variant_cfg(variant: Dict[str, Any], optimizers=None) -> List[Dict[str, Any]]:
+    cfg_list = copy.deepcopy(config.cfg_list if optimizers is None else optimizers)
     cfg = next(item["cfg"] for item in cfg_list if item["method"] == "A0_gnn")
-    edge_on = bool(variant["edge_physics"])
-    cfg["use_physics_injection"] = edge_on
-    cfg["use_physics_gate"] = edge_on
+    set_edge_messages(cfg, variant["edge_physics"])
     cfg["use_stagewise_ste"] = bool(variant["stagewise"])
     return cfg_list
 
 
 
-def main(output_dir=None, assets_dir=None, networks=None, seeds=None, objective_options=None) -> None:
+def main(output_dir=None, assets_dir=None, networks=None, seeds=None, objective_options=None, optimizers=None) -> None:
     global OUT_DIR
     OUT_DIR = Path(output_dir) if output_dir is not None else ROOT / "outputs" / "experiments" / "ablation"
     assets_dir = Path(assets_dir) if assets_dir is not None else ROOT / "outputs" / "assets"
@@ -90,7 +88,7 @@ def main(output_dir=None, assets_dir=None, networks=None, seeds=None, objective_
                 route_tag=str(variant["variant"]),
                 rs_asset_path=str(assets_dir / f"{net}_RS.npz"),
                 out_csv=str(out_csv),
-                cfg_list=_variant_cfg(variant),
+                cfg_list=_variant_cfg(variant, optimizers),
                 **params,
             )
             df = pd.read_csv(out_csv)

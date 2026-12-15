@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
-from src.experiments.settings import config
+from src.experiments.settings import edge_messages_enabled
 from src.optimization.differential_evolution import solve_qubo_de_topk
 from src.optimization.genetic import solve_qubo_ga_energy_soft_budget
 from src.optimization.greedy_swap import solve_qubo_greedy_swap_refine
@@ -65,12 +65,13 @@ def _save_layout(result, out_csv):
 def _build_train_config(
     cfg: Dict[str, Any], *, net: str, method: str, seed: int, K_budget: int, route_tag: str
 ) -> TrainConfig:
+    edge_on = edge_messages_enabled(cfg)
     return TrainConfig(
         hidden_dim=int(cfg.get("hidden_dim", 64)),
         num_layers=int(cfg.get("num_layers", 2)),
         dropout=float(cfg.get("dropout", 0.0)),
-        use_physics_injection=bool(cfg.get("use_physics_injection", True)),
-        use_physics_gate=bool(cfg.get("use_physics_gate", True)),
+        use_physics_injection=edge_on,
+        use_physics_gate=edge_on,
         use_stagewise_ste=bool(cfg.get("use_stagewise_ste", True)),
         ste_stage1_ratio=float(cfg.get("ste_stage1_ratio", 0.10)),
         k_budget_hint=int(K_budget),
@@ -285,6 +286,8 @@ def run_single_budget_experiment(
             demand_junc=df_nodes["base_demand"].to_numpy(dtype=float)[junction_idx],
         )
         raw_metrics = {
+            "valid_scenario_count": loc["valid_scenario_count"],
+            "unlocalized_count": loc["unlocalized_count"],
             "_loc_success_raw": float(loc["success_rate"]),
             "_loc_error_dist_raw": float(loc["mean_topo_error"]),
             "_loc_mrr_raw": float(loc["mrr"]),
@@ -309,6 +312,7 @@ def run_single_budget_experiment(
         "demand_clip_quantile": float(demand_clip_quantile),
         "lambda_pair": float(lambda_pair),
         "x_mode": str(x_mode),
+        "edge_messages": train_cfg.use_physics_injection if method == "A0_gnn" else None,
         "loss": float(loss_best),
         "energy_soft_full": float(soft_stats["energy_total_full"]),
         "energy_binary_full": float(binary_stats["energy_total_full"]),
@@ -453,6 +457,7 @@ def run_multiple_budgets(
             for key in (
                 "net", "route", "method", "seed", "K_budget", "alpha_bud", "alpha_leak_h",
                 "alpha_mvc", "lambda_pair", "x_mode", "loss",
+                "edge_messages", "valid_scenario_count", "unlocalized_count",
                 "alpha_demand", "demand_clip_quantile", "energy_demand_full", "ratio_demand_full",
                 "energy_soft_full", "energy_binary_full", "energy_cov_full", "energy_bud_full",
                 "energy_leak_full", "ratio_cov_full", "ratio_bud_full", "ratio_leak_full", "num_sensors",
