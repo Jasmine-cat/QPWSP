@@ -1,0 +1,10 @@
+{
+  "network": "CY-DMA",
+  "optimizer": "HIGNO",
+  "scores": {
+    "SR": 0.8752,
+    "MRR": 0.9304,
+    "TE": 0.1447,
+    "ETE": 6.2802
+  }
+}

@@ -11,7 +11,7 @@ def solve_qubo_ga_energy_soft_budget(
     const_dist: Dict[str, Any],
     K_budget: int,
     # --- GA hyperparams ---
-    pop_size: int = 80,
+    pop_size: int = 12,
     max_iters: int = 300,
     elite_frac: float = 0.1,
     tournament_k: int = 3,
@@ -25,8 +25,8 @@ def solve_qubo_ga_energy_soft_budget(
     seed: int = 0,
     time_budget_sec: Optional[float] = None,
     # --- convergence early-stop ---
-    early_stop_patience: int = 200,
-    early_stop_min_iters: int = 200,
+    early_stop_patience: int = 5,
+    early_stop_min_iters: int = 5,
     early_stop_abs_tol: float = 1e-8,
     # --- history ---
     keep_histories: bool = True,

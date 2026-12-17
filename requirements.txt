@@ -7,3 +7,4 @@ torch
 wntr
 epynet
 pyarrow
+matplotlib

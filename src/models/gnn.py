@@ -10,7 +10,7 @@ import torch.nn.functional as F
 class SimpleGCN(nn.Module):
     """Graph convolutional baseline without physical edge attributes."""
 
-    def __init__(self, in_dim: int, hidden_dim: int = 64, num_layers: int = 2, dropout: float = 0.0):
+    def __init__(self, in_dim: int, hidden_dim: int = 16, num_layers: int = 2, dropout: float = 0.0):
         super().__init__()
         if int(num_layers) < 1:
             raise ValueError("num_layers must be at least 1")
@@ -36,7 +36,7 @@ class LightPhysicsGNN(nn.Module):
         self,
         in_dim: int,
         edge_dim: int,
-        hidden_dim: int = 64,
+        hidden_dim: int = 16,
         num_layers: int = 2,
         dropout: float = 0.0,
         use_physics_gate: bool = True,

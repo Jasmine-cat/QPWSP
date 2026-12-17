@@ -214,7 +214,7 @@ def build_Q_total(
     alpha_demand: float = 0.0,
     demand_junc: Optional[np.ndarray] = None,
     demand_clip_quantile: float = 0.95,
-    lambda_pair: float = 2.25,
+    lambda_pair: float = 1.0,
 ) -> Tuple[Dict[str, np.ndarray], Dict[str, float]]:
     """Combine budget, response, coverage, and optional demand components."""
     N, K = int(N), int(K_budget)

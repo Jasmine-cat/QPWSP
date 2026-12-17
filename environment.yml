@@ -1,4 +1,4 @@
-name: qubo-pignn
+name: qpwsp
 channels:
   - pytorch
   - conda-forge
@@ -11,6 +11,7 @@ dependencies:
   - networkx
   - pyyaml
   - pytorch
+  - matplotlib
   - pyarrow
   - pip:
       - wntr

@@ -1,107 +1,55 @@
 # QPWSP
 
-Code for *Leak-Localization-Oriented Pressure Sensor Placement in Water Distribution Networks Using QUBO and Hydraulically Informed Graph Neural Optimization*. The proposed hydraulically informed graph neural optimizer is referred to as HIGNO.
+Code for *Leak-Localization-Oriented Pressure Sensor Placement in Water Distribution Networks Using QUBO and Hydraulically Informed Graph Neural Optimization*. HIGNO uses attributed network graphs and a hydraulic-response QUBO to select pressure sensors. The selected layouts are evaluated by residual-dictionary matching.
 
-The workflow prepares network features, generates hydraulic response assets, builds the budgeted H-response QUBO, optimizes sensor placement, and evaluates localization. Algorithm comparison, placement-criterion comparison, component ablation and budget sensitivity use separate configurations.
+Start with [Hanoi](#quick-start) to try the workflow. For an independent check of a manuscript example, use [CY-DMA](#reproduce-the-cy-dma-layout-evaluation) to reproduce the evaluation of the representative sensor layouts in Fig. 4.
 
-## Structure
+## Quick start
 
-```text
-configs/             Network parameters and experiment profiles
-data/networks/       User-supplied INP files
-data/features/       Prepared features and q0 calibration (generated locally)
-run.py               Unified command-line entry point
-src/
-  data/              Preprocessing, loading, response statistics and ID alignment
-  hydraulics/        Constant additional leakage demand and H/R/S generation
-  qubo/              H-response, budget penalty and MVC comparison objective
-  models/            Graph neural model
-  optimization/      Training, local search, GA, greedy swap, DE and information selection
-  evaluation/        Residual-dictionary matching and localization metrics
-  experiments/       Configuration loading and experiment dispatch
+Install the project with Python 3.10 or newer. You can also use `conda env create -f environment.yml`.
+
+```sh
+python -m pip install -e .
 ```
 
-## Environment
+Save a compatible input as `data/networks/Hanoi.inp`. The [network inventory](data/benchmark_inputs.csv) gives the filenames, source collections and SHA-256 fingerprints of the benchmark input files. Collection links identify the source family. Use the fingerprint to check a particular download. The Minitown entry identifies the archived input by filename and checksum. Its upstream download location has not been verified.
 
-Use Python 3.10+ and install from the repository root:
-
-```bash
-pip install -e .
-```
-
-Alternatively, use `conda env create -f environment.yml`. Select a PyTorch build suitable for your CPU/CUDA environment.
-
-HIGNO training selects CUDA when available and otherwise uses CPU. To force CPU execution, uncomment the CPU device line in `src/optimization/trainer.py`. This device override alone does not set the number of CPU threads; configure thread limits separately for single-thread timing comparisons.
-
-Local checks used Python 3.12, NumPy 2.4.2, pandas 2.2.3, SciPy 1.15.2, NetworkX 3.2.1, PyYAML 6.0.2, PyTorch 2.5.1, WNTR 1.4.0, epynet 1.1 and pyarrow 19.0.1. These are local verification versions, not an archived environment lock.
-
-## Inputs
-
-Place each `<net>.inp` in `data/networks/`, with names matching the configuration, such as `Hanoi`, `Richmond_skeleton`, `CY_DMA` or `EX`. Obtain the study's specific network variants from their original sources; benchmark collections include [KIOS EPANET Benchmarks](https://github.com/KIOS-Research/EPANET-Benchmarks) and [Exeter Centre for Water Systems](https://www.exeter.ac.uk/research/centres/cws/resources/benchmarks/).
-
-Preparation creates `<net>_node_features.csv`, `<net>_edge_features.csv`, `<net>_graph_meta.json` and `<net>q0.json` under `data/features/`. Existing matching features and calibration can be supplied instead. Keep them paired with the same INP version.
-
-## Run
-
-Run from the repository root:
-
-```bash
+```sh
 python run.py prepare --nets Hanoi
 python run.py assets --nets Hanoi
-python run.py compare --nets Hanoi --seeds 0
+python run.py compare --nets Hanoi --budget 3 --cpu
+python render_paper.py
 ```
 
-Other recorded experiment profiles:
+The first three commands generate features and hydraulic assets locally, then fit and score one layout per optimizer with the example settings. `--cpu` selects CPU execution and requests one compute thread. The values in [the example profile](configs/base.yaml) are starter settings for new runs. Create a copy and pass `--config` for your own settings. Use fresh output directories when repeating a run. `python run.py --help` lists the available options.
 
-```bash
-python run.py objective --nets Hanoi --seeds 0
-python run.py ablation --nets Hanoi --seeds 0
-python run.py budget --nets Hanoi --seeds 0
+## Additional workflows
+
+```sh
+python run.py objective --nets Hanoi --budget 3 --cpu
+python run.py ablation --nets Hanoi --budget 3 --cpu
+python run.py demand-shift --nets CY_DMA --layout examples/cy_dma_layout.csv --shifted-assets-dir path/to/shifted-assets
 ```
 
-The fixed files in `configs/` contain the recorded profiles. `base.yaml` holds shared settings; the other four files retain experiment-specific settings. The information baseline uses 16 bins in `objective_comparison.yaml`.
+The objective command runs MVC and H-response with HIGNO and compares MVC, IT and H-response with deterministic forward selection. IT uses the nominal H responses over all candidate leak locations at the reference demand, binned separately for each sensor. The ablation command applies the component switches of V1–V9 to the chosen example settings.
 
-The budget penalty is normalized by K squared: `alpha_bud * (sum(x) - K)^2 / K^2`.
+The demand-shift command accepts one fixed layout and user-prepared nominal and shifted R/S files. To generate an illustrative shifted condition from a prepared network, add `--demand-multiplier 1.05` and choose a fresh shifted-assets directory. This changes background demands uniformly and reuses the nominal leak-demand levels. Use the same candidate junctions and leak-demand pairs and magnitudes in both files. Generate the shifted observations with a leak-free baseline for the shifted operating condition. The command evaluates the same shifted observations with both dictionaries on shared valid cases. The layout can be a generated NPZ or a CSV containing the node ID and binary selection for each candidate.
 
-The optional demand-bias term is retained with `optional_objective.alpha_demand: 0.0` (off). A nonzero coefficient enables the historical diagonal cost `alpha_demand / N * (1 - w_i)`, where junction base demands are clipped at the 95th percentile of positive values and normalized to `[0, 1]`. Set the coefficient in a copied configuration to run this optional variant. Enabling it changes the placement objective; the adopted profiles leave it off.
+## Reproduce the CY-DMA layout evaluation
 
-Use `--show-config` to inspect resolved settings and `--help` for arguments. Algorithm comparison uses ten configured seeds. Budget sensitivity uses a network-specific six-seed schedule.
+Put the benchmark file at `data/networks/CY_DMA.inp` (or pass it with `--inp`). Then run:
 
-### Edge messages and ablations
-
-`edge_messages: true` enables both pipe-attribute message passing and the learned scalar gate in HIGNO. The default is on for optimizer comparison, the two learned placement objectives and budget sensitivity. Use `--edge-messages off` to disable both components together. This replaces the old gate-only option. The IT baseline does not use a neural model.
-
-The ablation stage follows the variant definitions in Table 2. V1–V5 and V7 enable both components. V6, V8 and V9 disable both. The V1–V6 contrast measures their combined contribution. The ablation profile sets the budget weights separately for each network and objective. Within a network, all variants of the same objective share these weights. The H-response ablation weights are half those in the optimizer comparison.
-
-### Scoring and run records
-
-Each experiment uses the same residual-dictionary scoring protocol for selected layouts and the all-junction reference. The evaluator excludes failed simulations. Valid observations with no usable response stay in the denominator, receive zero SR and reciprocal rank, and incur a hop penalty equal to the number of candidate junctions for TE and ETE. A true location tied for the highest finite score within `1e-12` counts as a hit. Output columns include `valid_scenario_count` and `unlocalized_count`. The HIGNO rows also record `edge_messages`.
-
-The standard `compare` command uses the configured solver stopping rules. The separate time-matched CPU benchmark uses a network-specific time allowance derived from HIGNO runs. Timing from this command alone does not reproduce that benchmark.
-
-H/R/S assets, layouts and metric CSVs are generated under Git-ignored `outputs/`. No intermediate or historical result files are distributed. Existing outputs are not silently overwritten: use a fresh `--assets-dir` or `--output-dir`. Preparation requires a fresh feature directory when calibration already exists. Algorithm/objective comparison supports custom input directories; ablation and budget sensitivity use `data/networks/` and `data/features/`.
-
-Fresh runs use the maintained simulation and evaluation implementation, including constant additional leakage demand, failed-simulation recovery, ID alignment and shared valid scenarios. Their outputs are new executions and do not replace the archived manuscript results.
-
-## Information-theoretic objective comparison
-
-The objective profile compares MVC, H-response and an information-theoretic (IT) placement baseline. IT follows the relevance / mean-redundancy forward ranking in Algorithm 1 of [Santos-Ruiz et al. (2022)](https://doi.org/10.3390/s22020443). It selects K sensor nodes directly, without a QUBO reformulation or HIGNO training.
-
-```bash
-python run.py objective --nets Hanoi
-python run.py objective --nets Hanoi --objectives information --simulation-workers 4
+```sh
+python run.py reproduce-cy-dma
 ```
 
-The adopted `information` route samples approximately one third of the eligible leak locations without replacement for each seed, then simulates three leakage magnitudes at each sampled location. The three fixed magnitudes are the equal-width stratum midpoints of `[0.25, 2] × q0`, approximately `0.5417, 1.125, 1.7083 × q0`. Timing and the network flow scale q0 come from the paired H metadata. Leaks use constant additional demand. All pressure-sensor candidates remain available, including nodes not sampled as design leaks.
+The command checks the input fingerprint, generates the nominal evaluation assets in a temporary local directory, and scores the two Fig. 4 layouts. The four classical optimizers share one layout in that figure. For this case, the simulated leak increment is added to the junction's existing demand category. The command checks SR, MRR, TE and ETE against the [fixed-layout reference](examples/cy_dma_fig4_reference.json) over 540 cases and prints the results.
 
-Each layout can read approximately N design cases, specifically `3 × round(N/3)` with at least two leak classes. This keeps design-simulation counts near the nominal one-leak-case-per-node H construction budget. Repeated node/magnitude cases are cached across seeds; each layout reads only its assigned subset. The manifest distinguishes per-layout information budgets from unique simulation calls across seeds and counts recovery calls separately. Failed scenarios remain missing. A leak class is used only when all three magnitudes are valid; more than 30% incomplete sampled locations stops that comparison after the documented common-flow recovery.
+## Manuscript examples
 
-Pressures are quantized into 16 equal-width bins (4bit), fitted separately on each seed's design data. Leak-location labels define relevance; mutual information with previously selected pressures defines redundancy. R/S pressures are used only for the shared localization evaluation, which retains all eligible test leak locations. They never fit bin boundaries or select design locations. This is a simulation-budget-controlled adaptation of the source method's multi-magnitude pressure design; sampling locations and using 16 bins are explicit experiment settings.
+- [CY-DMA layout](examples/cy_dma_layout.csv) provides the binary HIGNO layout shown in Fig. 4. [CY-DMA scores](examples/cy_dma_scores.json) give the reported network-level mean scores for HIGNO across runs.
+- `python render_paper.py` renders Tables 3, S4 and S5 and redraws the weighted comparison in Fig. 3 from the displayed manuscript values. These files can be generated without hydraulic inputs.
 
-The profile uses seeds **0, 11, 22, 33, 44, 55, 66, 77, 88, 99**. For IT, the seed controls sampled leak locations. Forward ranking is deterministic for a fixed design dataset. Outputs include raw SR/MRR/TE/ETE, all1-relative metrics, per-seed layouts and ranking traces, and the cached design pressures under the selected output directory. MVC and H-response use their recorded HIGNO settings and the same candidate sets, K and evaluation assets.
+The manuscript's timing comparison used a single CPU thread per run and a time allowance for each network based on the mean HIGNO runtime. The classical optimizers could use the remaining time for additional search. Table S5 presents the recorded best binary energies at three fractions of this allowance. For HIGNO, checkpoint records can include temporary top-K projections during the continuous stage. HIGNO selects its final deployment from the hard top-K stage. The quick-start comparison uses the example stopping rules.
 
-Building a fresh H normally requires one no-leak baseline plus one leak simulation per candidate, with extra calls for failed-node recovery. H is prepared once and shared across optimizer seeds. MVC uses topology and needs no hydraulic design simulations. Calibration and R/S generation are common preparation/evaluation costs, separate from each method's design-data budget. No artificial calls are assigned to MVC to equalize costs.
-
-## Citation
-
-See `CITATION.cff`. Third-party input data are not bundled. No open-source license has been selected for this repository.
+See [CITATION.cff](CITATION.cff) for citation information.

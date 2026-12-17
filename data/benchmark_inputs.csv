@@ -1,0 +1,9 @@
+network,input_filename,source_collection,source_url,sha256
+Minitown,minitown_map_epynet.inp,Minitown benchmark variant,,1e963fde64655005e18c42dc6edcdb9d1e651aaf499cf54cd2c65b1d80e05020
+Net1,Net1.inp,EPA EPANET examples,https://www.epa.gov/water-research/epanet,2041078b222711422fa79970f5e3a203fd170117e19e7af39627b2a3e5424a13
+Hanoi,Hanoi.inp,Fujiwara and Khang benchmark,https://doi.org/10.1029/WR026i004p00539,ced30d37eb6dfe2650bacfb185b221a21f10d5b36eb39e05e6cb893d46452870
+Net2,Net2.inp,EPA EPANET examples,https://www.epa.gov/water-research/epanet,945f98c08299f4fc3ecc1d03ae40a289f7ab3d6d958de944047bb13b149a0f66
+Richmond,Richmond_skeleton.inp,Exeter CWS Richmond skeleton,https://www.exeter.ac.uk/research/centres/cws/resources/benchmarks/,b5c9d246828f9be7656ef97ed30f7985d2b44c8821a0a140a993b5231da0379e
+CY-DMA,CY_DMA.inp,KIOS Cyprus DMA,https://github.com/KIOS-Research/EPANET-Benchmarks,35e3771c4410bbba2a22bd5c8f1ed1378c32a134da9a9c7abfba436fd0b886db
+Wolf-Cordera,Wolf_Cordera_Ranch_wntr.inp,Exeter CWS Wolf–Cordera Ranch,https://www.exeter.ac.uk/research/centres/cws/resources/benchmarks/,f4ead203a5a94bbab4af292739346491a458491fc745e008dbe2970e384bb4b3
+EX,EX.inp,Exeter CWS EXNET,https://www.exeter.ac.uk/research/centres/cws/resources/benchmarks/,f51ad9bfc63cfa46191ab4655fd5b2921b20111fc8c1835e09897e6573c72a7b

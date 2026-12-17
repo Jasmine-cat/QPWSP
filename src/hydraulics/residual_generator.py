@@ -123,12 +123,19 @@ def generate_RS_from_inp(
     rs_high_failure_retry_factor: float = 0.1,
     _rs_retry_depth: int = 0,
     overwrite: bool = False,
+    demand_multiplier: Optional[float] = None,
+    fixed_q_levels: Optional[list[float]] = None,
+    _leak_context=constant_leak,
 ) -> Dict[str, Any]:
     """Generate residual and dictionary assets from an EPANET input network."""
     if Path(out_npz).exists() and not overwrite:
         raise FileExistsError(f"Refusing to overwrite existing RS asset: {out_npz}")
     print(f"[RS] Loading network: {inp_path}")
     wn = wntr.network.WaterNetworkModel(inp_path)
+    if demand_multiplier is not None:
+        if not np.isfinite(demand_multiplier) or demand_multiplier <= 0:
+            raise ValueError("The demand multiplier must be finite and positive.")
+        wn.options.hydraulic.demand_multiplier *= demand_multiplier
 
 
     all_junction_names = list(wn.junction_name_list)
@@ -313,6 +320,12 @@ def generate_RS_from_inp(
 
     beta_levels = chosen_beta * factors
     q_levels = (LDD * beta_levels).astype(float)
+    if fixed_q_levels is not None:
+        q_levels = np.asarray(fixed_q_levels, dtype=float)
+        if q_levels.ndim != 1 or len(q_levels) < 2 or not np.all(np.diff(q_levels) > 0):
+            raise ValueError("Fixed leak levels must be a strictly increasing list with at least two entries.")
+        beta_levels = q_levels / LDD
+        factors = beta_levels / chosen_beta
     if not np.all(np.isfinite(q_levels)) or np.any(q_levels <= 0):
         raise ValueError(
             f"[RS][{inp_name}] Invalid q_levels generated: {q_levels}. "
@@ -348,7 +361,7 @@ def generate_RS_from_inp(
     for level, flow in enumerate(q_levels):
         for leak_index, node_name in enumerate(junction_names):
             try:
-                with constant_leak(wn, node_name, float(flow)):
+                with _leak_context(wn, node_name, float(flow)):
                     pressure, leak_times = _run_pressure_array_with_retry(
                         wn, junction_names, tag=f"{inp_name}_q{level}_node{node_name}",
                         max_retries=0,
@@ -366,7 +379,7 @@ def generate_RS_from_inp(
     S_list = [responses[j] / float(q_levels[j]) for i, j in pairs]
     valid_scenarios = np.asarray([valid_levels[i] & valid_levels[j] for i, j in pairs])
     pair_indices_kept = list(range(len(pairs)))
-    if np.any((~valid_scenarios).mean(axis=1) > 0.30) and int(_rs_retry_depth) < 1:
+    if fixed_q_levels is None and np.any((~valid_scenarios).mean(axis=1) > 0.30) and int(_rs_retry_depth) < 1:
         factor = float(rs_high_failure_retry_factor)
         if not 0 < factor < 1:
             raise ValueError("RS fallback factor must be between zero and one.")
@@ -376,11 +389,12 @@ def generate_RS_from_inp(
             q0_json_path=q0_json_path, node_features_dir=node_features_dir,
             factor_min=float(factor_min)*factor, factor_max=float(factor_max)*factor,
             rs_high_failure_retry_factor=factor, _rs_retry_depth=1, overwrite=overwrite,
+            demand_multiplier=demand_multiplier, _leak_context=_leak_context,
         )
     if not valid_scenarios.any():
         raise RuntimeError("No valid residual/dictionary simulation scenarios.")
     if np.any((~valid_scenarios).mean(axis=1) > 0.30):
-        raise RuntimeError("RS failure ratio exceeds 30% after group flow recovery.")
+        raise RuntimeError("RS failure ratio exceeds 30% for the requested leak-demand levels.")
     failed_col_fill_value = float("nan")
 
     elapsed = time.time() - t0

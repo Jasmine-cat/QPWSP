@@ -53,27 +53,27 @@ def _ste_topk(prob: torch.Tensor, k: int) -> torch.Tensor:
 
 @dataclass
 class TrainConfig:
-    hidden_dim: int = 64
+    hidden_dim: int = 16
     num_layers: int = 2
     dropout: float = 0.0
     use_physics_injection: bool = True
     use_physics_gate: bool = True
-    lr: float = 1e-4
-    max_epochs: int = 20000
-    print_every: int = 200
-    min_epochs: int = 600
-    ema_window: int = 50
+    lr: float = 0.001
+    max_epochs: int = 40
+    print_every: int = 20
+    min_epochs: int = 10
+    ema_window: int = 5
     rel_tol: float = 1e-3
-    plateau_patience: int = 40
+    plateau_patience: int = 5
     lr_factor: float = 0.5
     min_lr: float = 1e-5
     grad_clip_norm: float = 1.0
     use_stagewise_ste: bool = True
-    ste_stage1_ratio: float = 0.10
+    ste_stage1_ratio: float = 0.5
     k_budget_hint: int = -1
-    ebin_patience: int = 120
+    ebin_patience: int = 8
     ebin_min_delta: float = 1e-8
-    ebin_min_evals_stage2: int = 80
+    ebin_min_evals_stage2: int = 5
 
 
 def set_global_seed(seed: int, deterministic_torch: bool = True) -> None:

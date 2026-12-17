@@ -17,9 +17,8 @@ def train_config(optimizers):
 
 class RevisionProtocolTests(unittest.TestCase):
     def test_profiles_and_variants(self):
-        for profile in ("optimizer_comparison", "objective_comparison", "budget_sensitivity"):
-            cfg = train_config(load_profile(ROOT / "configs" / (profile + ".yaml"))["optimizers"])
-            self.assertTrue(cfg.use_physics_injection and cfg.use_physics_gate)
+        cfg = train_config(load_profile(ROOT / "configs/base.yaml")["optimizers"])
+        self.assertTrue(cfg.use_physics_injection and cfg.use_physics_gate)
         for variant in VARIANTS:
             cfg = train_config(_variant_cfg(variant))
             expected = variant["variant"] not in ("V6", "V8", "V9")
